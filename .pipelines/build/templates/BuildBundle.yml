@@ -1,44 +1,59 @@
 parameters:
-  - name: appName
+  - name: artifactName
     type: string
-    default: Agentic
-    values:
-      - Agentic
-  - name: environment
-    type: string
-    values:
-      - test
-      - stage
-      - prod
-
-resources:
-  repositories:
-    - repository: RaiSettings
-      name: RakeemRanger/Rai.Agentic.Settings
-      type: github
-      endpoint: github.com_RakeemRanger (1)
-
-variables:
-  SETTINGS_PATH: "$(Build.SourceDirectory)/Rai.Agentic.Settings/src/${{ parameters.appName }}/${{ parameters.environment }}/agent-${{ parameters.environment }}.json"
-  BUILD_SCRIPT: "$(Build.SourceDirectory)/RaiAgentic-AiPlatform/.pipelines/build/build.py"
+    default: drop_raiagentice-aiplatofrom
 
 steps:
   - checkout: self
 
-  - checkout:  RaiSettings
+  - task: UsePythonVersion@0
+    displayName: 'Pin Python Version to build'
+    inputs:
+      versionSpec: '3.11'
 
   - task: PowerShell@2
-    displayName: 'Read Agent Configs'
+    displayName: 'Install test dependencies'
+    inputs:
+      targetType: inline
+      script: |
+        python -m pip install -r "$(Build.SourcesDirectory)/test/requirements.txt"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  - task: PowerShell@2
+    displayName: 'Run all Python tests'
+    inputs:
+      targetType: inline
+      script: |
+        python -m pytest "$(Build.SourcesDirectory)/test" --junitxml="$(Agent.TempDirectory)/pytest-results.xml"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  - task: PublishTestResults@2
+    displayName: 'Publish Python test results'
+    condition: succeededOrFailed()
+    inputs:
+      testResultsFormat: JUnit
+      testResultsFiles: '$(Agent.TempDirectory)/pytest-results.xml'
+      testRunTitle: 'Python tests'
+
+  - task: PowerShell@2
+    displayName: 'Agent Build Bundle'
+    env:
+      BUILD_SCRIPT: $(BUILD_SCRIPT)
+      PARAMETER_TEMPLATE: $(Build.SourcesDirectory)/infra/main.parameters.json
+      BICEP_TEMPLATE: $(Build.SourcesDirectory)/infra/main.bicep
+      OUTPUT_DIRECTORY: $(Build.ArtifactStagingDirectory)/raiagentic-aiplatform
     inputs:
       targetType: inline
       script: | 
-        $settingsPath = "{{ variables.SETTINGS_PATH }}"
-        if (Test-Path $settingsPath) {
-          pyhton3 $BUILD_SCRIPT \
-          --settings $settingsPath
-        } else {
-          Write-Error "Settings File not found" 
-        }
+        python $env:BUILD_SCRIPT --template $env:PARAMETER_TEMPLATE --bicep $env:BICEP_TEMPLATE --output-directory $env:OUTPUT_DIRECTORY
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  - task: PublishPipelineArtifact@1
+    displayName: 'Publish ARM build bundle'
+    inputs:
+      targetPath: '$(Build.ArtifactStagingDirectory)/raiagentic-aiplatform'
+      artifact: '${{ parameters.artifactName }}'
+      publishLocation: pipeline
         
 
 

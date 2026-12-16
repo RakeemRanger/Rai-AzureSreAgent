@@ -7,3 +7,5 @@ resource msi 'Microsoft.ManagedIdentity/userAssignedIdentities@2025-05-31-previe
   location: region
   name: msiNname
 }
+
+output uamiId string = msi.id
