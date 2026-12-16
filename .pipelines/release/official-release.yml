@@ -29,8 +29,8 @@ resources:
       endpoint: github.com_RakeemRanger (1)
   pipelines:
     - pipeline: build
-      source: RakeemRanger.RaiAgentic-AiPlatform.Official
-      branch: refs/heads/dev
+      source: RakeemRanger.RaiAgentic-AiPlatform-Official-Build
+      branch: refs/heads/main
       trigger: none
 
 extends:
