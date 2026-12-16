@@ -1,0 +1,41 @@
+{
+    "deployment": {
+        "resourceGroupName": "$config(sreAgent.mainRgName)",
+        "location": "$config(sreAgent.geography.azure_name)",
+        "createResourceGroup": "$config(sreAgent.createResourceGroup)"
+    },
+    "reconcile": [
+        {
+            "find": "__AgentRegion__",
+            "replaceWith": "$config(sreAgent.geography.azure_name)"
+        },
+        {
+            "find": "__AgentMsiName__",
+            "replaceWith": "$config(sreAgent.agentMsiName)"
+        },
+        {
+            "find": "__AgentName__",
+            "replaceWith": "$config(sreAgent.sreAgentName)"
+        },
+        {
+            "find": "__AgentMode__",
+            "replaceWith": "$config(sreAgent.agentMode)"
+        },
+        {
+            "find": "__AgentAccessLevel__",
+            "replaceWith": "$config(sreAgent.accessLevel)"
+        },
+        {
+            "find": "__AgentModelProvider__",
+            "replaceWith": "$config(sreAgent.modelProvider)"
+        },
+        {
+            "find": "__AgentDefaultModel__",
+            "replaceWith": "$config(sreAgent.defaultModelName)"
+        },
+        {
+            "find": "__AgentUpgradeChannel__",
+            "replaceWith": "$config(sreAgent.upgradeChannel)"
+        }
+    ]
+}

@@ -1,0 +1,5 @@
+.pytest_cache/
+.coverage
+coverage/
+test-results/
+infra/main.json

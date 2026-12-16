@@ -2,35 +2,40 @@
 
 ## Azure DevOps Pipeline
 
-The unofficial build is defined in `.pipelines/build/unofficial-build.yml`. It uses the GitHub service connection `github.com_RakeemRanger (1)` to resolve the `RangerAi.GovernedPipelines` templates and the `Rai.Agentic.Settings` repository. The build job checks out both this repository and the settings repository.
+The unofficial and official builds are defined in `.pipelines/build/unofficial-build.yml` and `.pipelines/build/official-build.yml`. Both use the GitHub service connection `github.com_RakeemRanger (1)` to resolve the `RangerAi.GovernedPipelines` templates and compile the same Bicep entrypoint.
 
 The pipeline extends `/v2/rai-arm-governed-pipeline.yml@templates` on `refs/heads/main`, selects `build-unofficial`, and supplies its own stage through `buildStages`. Template paths are relative to the referenced repository, not to the agent's source directory. Verify the service connection can access both repositories and that the required-template check matches the repository, ref, and path.
 
-The build publishes `drop_raiagentice-aiplatofrom` containing the compiled `main.json` ARM template and generated `main.parameters.json`. The shared unofficial template adds a post-build stage for an SPDX SBOM and Microsoft Security DevOps checks. The current `infra/main.bicep` declares parameters but has no resource or module declarations, so the compiled template contains no resources.
+The unofficial build publishes `drop_raiagentice-aiplatofrom`; the official build publishes `drop_official-arm-template`. Each artifact contains the compiled `main.json` ARM template and tokenized `main.parameters.template.json`. The source token file is `infra/main.parameters.json`; the build copies it into the artifact. The governed templates add SBOM and Microsoft Security DevOps checks, plus signing for supported official artifact types.
 
 ## Running Python
 
-The build's `Agent Build Bundle` PowerShell task runs `.pipelines/build/scripts/build.py` on a `windows-latest` agent. The pipeline constructs `SETTINGS_PATH` from `appName` and `environment` and sets `BUILD_SCRIPT` to the script path. Both use `$(Build.SourcesDirectory)`, which contains separate repository directories for the multi-checkout job. The task passes these variables through its environment and invokes Python with `-s` for the settings file.
+The build's `Agent Build Bundle` PowerShell task runs `.pipelines/scripts/build/build.py` on a `windows-latest` agent. It uses `$(Build.SourcesDirectory)` for the single checkout and does not read environment settings.
 
-The script loads JSON, runs `az --help`, and uses `run_cmd.py` for subprocess execution. Command output is written to the job log; a missing command or nonzero exit fails Python and the PowerShell task. Do not print settings, tokens, or other secrets to logs. `az --help` checks CLI availability only; it does not authenticate to Azure. Azure operations requiring authentication should use an appropriately scoped Azure service connection and an authenticated task.
+The script uses `.pipelines/scripts/run_cmd.py` to compile Bicep. Command output is written to the job log; a missing command or nonzero exit fails Python and the PowerShell task. Compilation does not authenticate to Azure. Azure operations requiring authentication should use an appropriately scoped Azure service connection and an authenticated task.
 
-The build selects Python 3.11 with `UsePythonVersion@0`, installs `test/requirements.txt`, and runs pytest over the entire `test` directory before creating the bundle. Conventionally named unit, functional, and other tests under that directory are discovered; all required service dependencies must be available to the job. Test results are published in JUnit format, and failures prevent the bundle from being published.
+The build selects Python 3.11 with `UsePythonVersion@0`, installs `test/requirements.txt`, and runs pytest over the entire `test` directory before creating the bundle. Test results are published in JUnit format, and failures prevent the bundle from being published.
 
-The script reads `infra/main.parameters.template.json`, substitutes whole-value tokens from the selected settings plus the pipeline's `environment` and `region` parameters, and compiles `infra/main.bicep` to `main.json`. The region defaults to `eastus` and can be overridden when running the pipeline. Unknown tokens and missing values fail the build. Do not put secrets in settings used to generate the published artifact. The current stage settings contain test resource names; update them before using stage.
+The script copies `infra/main.parameters.json` without replacing tokens and compiles `infra/main.bicep` to `main.json`. The resulting artifact is independent of the target environment.
 
 For local checks, use Python 3.11 and Azure CLI, then run:
 
 ```sh
-python .pipelines/build/scripts/build.py -s /path/to/agent-test.json \
-	--template infra/main.parameters.template.json --output /tmp/main.parameters.json \
-	--environment test --region eastus --bicep infra/main.bicep --arm-output /tmp/main.json
+python .pipelines/scripts/build/build.py --template infra/main.parameters.json \
+	--bicep infra/main.bicep --output-directory /tmp/arm-bundle
 python -m pip install -r test/requirements.txt
 python -m pytest test
 ```
 
 ## Release And Reviews
 
-The separate `RangerAi.GovernedPipelines` repository contains official and unofficial ARM release templates. Their shared release job validates the ARM, SBOM, and SARIF artifacts and runs subscription `what-if` only; it does not deploy resources. The current unofficial release expects `drop_arm-template`, not this build's `drop_raiagentice-aiplatofrom`, and does not use the generated parameters. It also runs a subscription-scoped what-if, while this app's Bicep entrypoint targets a resource group. These contracts must be aligned before using the release. The `rai-arm-release` Azure DevOps environment is intended to require one approval from the `Ranger AI Release Approvers` group. Build jobs do not use that environment. Check the environment's **Approvals and checks** in Azure DevOps before relying on the gate.
+Register `.pipelines/release/unofficial-release.yml` and `.pipelines/release/official-release.yml` as separate release pipelines. Their build resources are `RakeemRanger.RaiAgentic-AiPlatform` and `RakeemRanger.RaiAgentic-AiPlatform.Official`, respectively; register the official build pipeline with that name. Both callers select a settings environment and geography.
+
+`.pipelines/release/templates/Rai.SreAgent.Reconcile.yml` is an app-owned steps template for the shared governed release to include after artifact download and settings checkout, before what-if. It uses `src/Deploy/RaiAgent/reconcileConfigs.json` to resolve tokens from the selected settings file into a temporary ARM parameter file and emits deployment context variables. It runs `az group create` only when the selected settings set `sreAgent.createResourceGroup` to `true` (prod); test and stage assume their groups already exist. The shared platform template must include this app template and consume `ArmParametersPath`, `ResolvedResourceGroupName`, and `ResolvedDeploymentLocation` for resource-group what-if/deployment. It must also forward `settingsEnvironment` for official releases. Until those platform changes are merged, these app release callers are prepared but the reconcile flow is not connected end-to-end.
+
+Settings files are `src/Agentic/<environment>/<geography>-<environment>.json` in `Rai.Agentic.Settings`. The settings PR adds the test, stage, and prod eastus files. Prod is the only one configured to create its resource group. Keep secrets out of settings and rendered ARM parameters.
+
+The `rai-arm-release` Azure DevOps environment is intended to require one approval from the `Ranger AI Release Approvers` group. Build jobs do not use that environment. Check the environment's **Approvals and checks** in Azure DevOps before relying on the gate.
 
 The governed templates repository has a `CODEOWNERS` file. GitHub enforces owner review only when branch protection or a ruleset requires it; a PR author cannot approve their own PR. The release environment approval is separate from GitHub review.
 
@@ -42,7 +47,7 @@ Build and release can share Python utilities when both need them. A possible fut
 
 - **Template not found:** Check the repository alias, ref, `.yml` extension, and repository-relative template path.
 - **Settings path empty or missing:** Check both repository checkouts, `SETTINGS_PATH`, the selected environment, and runtime variable expansion in the task.
-- **Import error:** Check the module name, checkout location, and Python import path. The current helper is alongside `build.py`.
+- **Import error:** Check the module name, checkout location, and Python import path. Build and release scripts share helpers under `.pipelines/scripts/`.
 - **Command not found or command failure:** Check the agent's `PATH`, installed tools, and task log. On Windows, `run_command` resolves executables such as `az.cmd` using `PATH`.
 - **Missing release artifacts:** Ensure the selected build publishes the expected ARM artifact and the shared post-build stage publishes the SBOM and SARIF evidence.
 

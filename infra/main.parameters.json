@@ -1,0 +1,14 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "region": { "value": "__AgentRegion__" },
+        "msi_name": { "value": "__AgentMsiName__" },
+        "sreAgentName": { "value": "__AgentName__" },
+        "agentMode": { "value": "__AgentMode__" },
+        "agentAccesLevel": { "value": "__AgentAccessLevel__" },
+        "agentModelProvider": { "value": "__AgentModelProvider__" },
+        "agentDefaultModel": { "value": "__AgentDefaultModel__" },
+        "agentUpgradeChannel": { "value": "__AgentUpgradeChannel__" }
+    }
+}
