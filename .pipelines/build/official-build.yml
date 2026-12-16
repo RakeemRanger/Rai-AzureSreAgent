@@ -22,4 +22,4 @@ extends:
             steps:
               - template: /.pipelines/build/templates/BuildBundle.yml@self
                 parameters:
-                  artifactName: drop_official-arm-template
+                  artifactName: drop_arm-template
