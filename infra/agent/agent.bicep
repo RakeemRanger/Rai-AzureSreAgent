@@ -20,6 +20,7 @@ resource sreAgentAccount 'Microsoft.App/agents@2026-07-01' = {
   }
   properties: {
     actionConfiguration: {
+      identity: uamiId
       accessLevel: agentAccessLevel
       mode: agentMode
     }
