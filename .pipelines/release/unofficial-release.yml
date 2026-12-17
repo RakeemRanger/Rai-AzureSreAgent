@@ -8,7 +8,6 @@ parameters:
     values:
       - test
       - stage
-      - prod
   - name: geography
     type: string
     default: eastus
