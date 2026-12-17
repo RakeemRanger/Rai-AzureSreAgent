@@ -8,7 +8,7 @@ Bicep that deploys the Azure SRE Agent and the managed identity it runs as. Depl
 | --- | --- | --- |
 | `main.bicep` | resource group | Entry point. Calls the two modules below. |
 | `identity/msi.bicep` | resource group | User-assigned managed identity (`Microsoft.ManagedIdentity/userAssignedIdentities`). |
-| `agent/agent.bicep` | resource group | The SRE agent (`Microsoft.App/agents`), assigned the identity both as the resource identity and as `actionConfiguration.identity`. Outputs `agentEndpoint`, `agentId` and `agentClientId`. |
+| `agent/agent.bicep` | resource group | The SRE agent (`Microsoft.App/agents`), assigned the identity both as the resource identity and as `actionConfiguration.identity`. Outputs `agentEndpoint` and `agentId`. |
 | `main.parameters.json` | n/a | Parameter **template**. Every value is a token such as `__AgentName__`. |
 
 `main.json` is the compiled ARM template. It is build output and is git-ignored.
