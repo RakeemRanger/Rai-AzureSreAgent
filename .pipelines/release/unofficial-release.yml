@@ -29,7 +29,7 @@ resources:
   pipelines:
     - pipeline: build
       source: RakeemRanger.RaiAgentic-AiPlatform-Unofficial-Build
-      branch: refs/heads/main
+      branch: ${{ variables['Build.SourceBranch'] }}
       trigger: none
 
 extends:
