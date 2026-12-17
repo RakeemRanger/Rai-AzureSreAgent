@@ -34,5 +34,4 @@ resource sreAgentAccount 'Microsoft.App/agents@2026-07-01' = {
 
 output agentEndpoint string = sreAgentAccount.properties.agentEndpoint
 output agentId string = sreAgentAccount.id
-output agentClientId string = sreAgentAccount.properties.agentIdentity.clientId
 
