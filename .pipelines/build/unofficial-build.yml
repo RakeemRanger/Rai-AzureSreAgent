@@ -18,7 +18,7 @@ extends:
         jobs:
           - job: AgentBuildBundle
             pool:
-              vmImage: windows-latest
+              name: rai-governed-pipelines-pools
             steps:
               - template: /.pipelines/build/templates/BuildBundle.yml@self
                 parameters:
